@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESL Teacher Desk — Bảng quản lý học sinh</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F6F4EC;
+    --panel:#FFFFFF;
+    --ink:#22303A;
+    --ink-soft:#63727B;
+    --border:#DED6C2;
+    --border-soft:#EAE4D4;
+    --primary:#2F6F5E;      /* stage 2 — sage teal */
+    --primary-soft:#E3EEE9;
+    --primary-line:#BFDBD0;
+    --stage5:#48579C;       /* stage 5 — indigo */
+    --stage5-soft:#E7E9F5;
+    --stage5-line:#C6CBEA;
+    --accent:#C08A2E;       /* generate / CTA — warm gold */
+    --accent-soft:#FBF0D9;
+    --accent-dark:#96691E;
+    --danger:#B04A3A;
+    --danger-soft:#F7E7E3;
+    --radius:10px;
+    --shadow:0 1px 2px rgba(34,48,58,.06), 0 6px 18px rgba(34,48,58,.05);
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    font-size:14px;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3{font-family:'Fraunces',serif; font-weight:600; margin:0;}
+  button{font-family:inherit; cursor:pointer;}
+  input, select, textarea{font-family:inherit; font-size:13px;}
+  ::selection{background:var(--accent-soft);}
+
+  #app{max-width:1400px; margin:0 auto; padding:20px 22px 60px;}
+
+  /* ---------- Topbar ---------- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:16px; flex-wrap:wrap; gap:10px;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-mark{
+    width:34px;height:34px;border-radius:9px;
+    background:linear-gradient(135deg,var(--primary),var(--stage5));
+    display:flex;align-items:center;justify-content:center;color:#fff;
+    font-family:'Fraunces',serif;font-weight:700;font-size:16px;flex-shrink:0;
+  }
+  .brand h1{font-size:19px;color:var(--ink);}
+  .brand span{display:block;font-size:11.5px;color:var(--ink-soft);font-family:'Inter';font-weight:500;margin-top:1px;}
+
+  .stage-switch{display:flex; gap:6px; background:var(--panel); padding:5px; border-radius:12px; border:1px solid var(--border-soft); box-shadow:var(--shadow);}
+  .stage-btn{
+    border:none;background:transparent;padding:9px 18px;border-radius:8px;
+    font-weight:600;font-size:13.5px;color:var(--ink-soft);transition:.15s;
+    display:flex;align-items:center;gap:7px;
+  }
+  .stage-btn .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.5;}
+  .stage-btn.active{background:var(--primary-soft);color:var(--primary);}
+  .stage-btn:not(.active):hover{background:var(--bg);}
+
+  /* ---------- Subtabs ---------- */
+  .subtabs{display:flex;gap:4px;margin-bottom:18px;border-bottom:2px solid var(--border-soft);}
+  .subtab{
+    border:none;background:transparent;padding:10px 16px 12px;font-weight:600;font-size:13.5px;
+    color:var(--ink-soft);border-bottom:2px solid transparent;margin-bottom:-2px;transition:.15s;
+    display:flex;align-items:center;gap:7px;
+  }
+  .subtab .n{font-family:var(--mono);font-size:10.5px;background:var(--border-soft);color:var(--ink-soft);padding:1px 5px;border-radius:5px;}
+  .subtab.active{color:var(--ink);}
+  .subtab.active .n{background:var(--ink);color:#fff;}
+  .subtab.active{border-color:var(--primary);}
+  .subtab:hover:not(.active){color:var(--ink);}
+
+  /* ---------- Panel shell ---------- */
+  .panel{background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:18px;}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
+  .panel-head h2{font-size:17px;}
+  .panel-head .hint{font-size:12px;color:var(--ink-soft);margin-top:3px;font-weight:400;font-family:'Inter';}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;border-radius:8px;border:1px solid var(--border);
+    background:var(--panel);color:var(--ink);padding:7px 13px;font-size:12.5px;font-weight:600;transition:.12s;
+  }
+  .btn:hover{border-color:var(--ink-soft);}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .btn.primary:hover{background:#265c4e;}
+  .btn.accent{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.accent:hover{background:var(--accent-dark);}
+  .btn.ghost{background:transparent;}
+  .btn.danger{color:var(--danger);border-color:var(--danger-soft);background:var(--danger-soft);}
+  .btn.danger:hover{background:#f0d5cd;}
+  .btn.xs{padding:4px 8px;font-size:11px;border-radius:6px;}
+  .btn:disabled{opacity:.5;cursor:default;}
+  .btn svg{width:13px;height:13px;}
+
+  /* ---------- Tables (generic) ---------- */
+  .tablewrap{overflow-x:auto;border:1px solid var(--border-soft);border-radius:8px;}
+  table{border-collapse:separate;border-spacing:0;width:100%;min-width:600px;}
+  th,td{padding:7px 10px;border-bottom:1px solid var(--border-soft);border-right:1px solid var(--border-soft);white-space:nowrap;}
+  th{background:#FAF8F1;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-soft);font-weight:700;text-align:left;}
+  tr:last-child td{border-bottom:none;}
+  td:last-child, th:last-child{border-right:none;}
+  td input[type=text], td input[type=number]{
+    width:100%;min-width:70px;border:1px solid transparent;background:transparent;border-radius:5px;padding:4px 6px;color:var(--ink);
+  }
+  td input[type=text]:hover, td input[type=number]:hover{border-color:var(--border);}
+  td input[type=text]:focus, td input[type=number]:focus{outline:none;border-color:var(--primary);background:#fff;box-shadow:0 0 0 2px var(--primary-soft);}
+  td select{width:100%;border:1px solid transparent;background:transparent;border-radius:5px;padding:4px 6px;color:var(--ink);font-size:13px;}
+  td select:hover{border-color:var(--border);}
+  td select:focus{outline:none;border-color:var(--primary);background:#fff;box-shadow:0 0 0 2px var(--primary-soft);}
+  td input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:var(--primary);}
+
+  .sticky-col{position:sticky;background:#fff;z-index:2;overflow:hidden;text-overflow:ellipsis;}
+  th.sticky-col{background:#FAF8F1;z-index:3;}
+  table.weekly-table{width:100%;}
+  .col-id{left:0;width:100px;min-width:100px;max-width:100px;}
+  .col-name{left:100px;width:160px;min-width:160px;max-width:160px;}
+  .col-cls{left:260px;width:100px;min-width:100px;max-width:100px;box-shadow:5px 0 10px -5px rgba(34,48,58,.22);}
+  .col-empty{padding:26px;text-align:center;color:var(--ink-soft);font-size:13px;}
+
+  /* ---------- Weekly tracker ---------- */
+  .week-block-head{background:var(--primary-soft);color:var(--primary);font-weight:700;}
+  .colname-input{font-size:11px !important;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:var(--ink-soft) !important;}
+  .col-x{opacity:0;transition:.12s;cursor:pointer;color:var(--danger);margin-left:4px;font-weight:800;}
+  th:hover .col-x{opacity:1;}
+  .comment-cell{max-width:220px;white-space:normal;font-size:12px;color:var(--ink-soft);vertical-align:top;line-height:1.4;}
+  .comment-cell textarea{width:100%;min-width:160px;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;font-family:inherit;color:var(--ink);resize:vertical;background:transparent;}
+  .comment-cell textarea:hover{border-color:var(--ink-soft);}
+  .comment-cell textarea:focus{outline:none;border-color:var(--primary);background:#fff;box-shadow:0 0 0 2px var(--primary-soft);}
+
+  /* ---------- Unit quiz floating panels ---------- */
+  .uq-canvas{position:relative;min-height:70px;}
+  .float-panel{
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);
+    width:340px;max-height:420px;display:flex;flex-direction:column;
+  }
+  .panel-drag-handle{
+    cursor:grab;background:#FAF8F1;border-bottom:1px solid var(--border-soft);padding:9px 12px;
+    display:flex;align-items:center;justify-content:space-between;border-radius:10px 10px 0 0;user-select:none;
+  }
+  .panel-drag-handle:active{cursor:grabbing;}
+  .panel-drag-handle b{font-size:12.5px;letter-spacing:.02em;}
+  .panel-drag-handle .grip{color:var(--ink-soft);font-size:12px;letter-spacing:2px;}
+  .float-body{padding:12px;overflow:auto;}
+  .standard-row{display:flex;gap:6px;align-items:flex-start;margin-bottom:6px;}
+  .standard-row textarea{flex:1;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12.5px;resize:vertical;min-height:34px;}
+  .standard-row .x{color:var(--danger);font-weight:800;cursor:pointer;padding:4px;}
+  .unitpanel-note{font-size:12px;color:var(--ink-soft);margin-bottom:10px;}
+
+  .unit-block{border:1px solid var(--border-soft);border-radius:8px;margin-bottom:16px;overflow:hidden;}
+  .unit-block-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#FAF8F1;flex-wrap:wrap;gap:8px;}
+  .unit-name-input{font-family:'Fraunces',serif;font-weight:600;font-size:15px;border:none;background:transparent;color:var(--ink);padding:2px 4px;border-radius:5px;}
+  .unit-name-input:focus{outline:none;background:#fff;box-shadow:0 0 0 2px var(--primary-soft);}
+  .std-chips{display:flex;flex-wrap:wrap;gap:5px;padding:8px 12px;border-bottom:1px solid var(--border-soft);}
+  .std-chip{font-size:11px;border:1px solid var(--border);border-radius:20px;padding:3px 10px;display:flex;align-items:center;gap:5px;color:var(--ink-soft);}
+  .std-chip input{margin:0;}
+  .std-chip.checked{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark);}
+  .skillcfg-row td{background:#FCFBF6;padding:5px 8px;}
+  .skillcfg-row input{width:46px;font-size:11px;text-align:center;}
+  .skillcfg-label{font-size:9.5px;color:var(--ink-soft);display:block;margin-bottom:2px;}
+  .avg-cell{font-weight:700;font-family:var(--mono);color:var(--primary);}
+
+  .empty-state{text-align:center;padding:36px 20px;color:var(--ink-soft);}
+  .empty-state b{display:block;color:var(--ink);font-family:'Fraunces',serif;font-size:16px;margin-bottom:4px;}
+
+  .footnote{font-size:11.5px;color:var(--ink-soft);margin-top:8px;}
+  code.tag{background:var(--border-soft);padding:1px 5px;border-radius:4px;font-family:var(--mono);font-size:10.5px;}
+
+  /* ---------- Add-column modal ---------- */
+  .modal-overlay{position:fixed;inset:0;background:rgba(34,48,58,.42);display:none;align-items:center;justify-content:center;z-index:1000;padding:16px;}
+  .modal-box{background:#fff;border-radius:12px;width:380px;max-width:100%;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.25);}
+  .modal-box h3{font-size:16px;margin-bottom:14px;}
+  .modal-box label{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin:12px 0 5px;}
+  .modal-box input[type=text]{width:100%;border:1px solid var(--border);border-radius:7px;padding:8px 10px;font-size:13px;}
+  .modal-box input[type=text]:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft);}
+  .modal-type-options{display:flex;flex-direction:column;gap:8px;}
+  .modal-type-options label{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink);font-size:13px;margin:0;cursor:pointer;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+
+  /* ---------- Toast (replaces alert()) ---------- */
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
+    padding:11px 20px;border-radius:9px;font-size:13px;box-shadow:0 10px 28px rgba(0,0,0,.28);z-index:1300;
+    max-width:min(440px,90%);text-align:center;opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;
+    transform:translateX(-50%) translateY(6px);}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* ---------- Student Report Portal ---------- */
+  .portal-wrap{max-width:1000px;margin:0 auto;}
+  .portal-hero{text-align:center;padding:34px 20px 26px;}
+  .portal-hero h1{font-size:28px;color:var(--ink);margin-bottom:6px;}
+  .portal-hero p{color:var(--ink-soft);font-size:13.5px;}
+  .portal-back{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-soft);font-weight:600;margin-bottom:18px;border:none;background:transparent;padding:6px 0;}
+  .portal-back:hover{color:var(--ink);}
+  .portal-search{display:flex;gap:8px;max-width:420px;margin:0 auto 8px;}
+  .portal-search input{flex:1;border:1px solid var(--border);border-radius:9px;padding:11px 14px;font-size:15px;text-align:center;letter-spacing:.03em;}
+  .portal-search input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);}
+  .portal-search button{padding:0 18px;}
+  .portal-hint{text-align:center;font-size:12px;color:var(--ink-soft);}
+  .portal-card{background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 22px;margin:22px 0 16px;display:flex;align-items:center;gap:16px;}
+  .portal-avatar{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--stage5));color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-weight:700;font-size:20px;flex-shrink:0;}
+  .portal-card h2{font-size:19px;}
+  .portal-card .meta{font-size:12.5px;color:var(--ink-soft);margin-top:3px;}
+  .portal-columns{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;}
+  .portal-col h3{font-size:14px;margin-bottom:10px;display:flex;align-items:center;gap:7px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.03em;}
+  .portal-empty{text-align:center;color:var(--ink-soft);font-size:12.5px;padding:16px;border:1px dashed var(--border);border-radius:8px;}
+
+  details.portal-acc{background:var(--panel);border:1px solid var(--border-soft);border-radius:9px;margin-bottom:10px;overflow:hidden;box-shadow:var(--shadow);}
+  details.portal-acc summary{list-style:none;cursor:pointer;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:13.5px;color:var(--ink);background:#FAF8F1;}
+  details.portal-acc summary::-webkit-details-marker{display:none;}
+  details.portal-acc summary .chev{width:15px;height:15px;transition:transform .15s;color:var(--ink-soft);}
+  details.portal-acc[open] summary .chev{transform:rotate(90deg);}
+  details.portal-acc summary .badge{font-family:var(--mono);font-size:10.5px;color:var(--ink-soft);font-weight:600;}
+  .portal-acc-body{padding:13px 14px;}
+  .portal-skill-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
+  .portal-skill{background:var(--bg);border:1px solid var(--border-soft);border-radius:7px;padding:7px 10px;}
+  .portal-skill .k{font-size:10.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.02em;}
+  .portal-skill .v{font-family:var(--mono);font-weight:700;font-size:14px;color:var(--ink);}
+  .portal-overall{background:var(--accent-soft);border:1px solid var(--accent);border-radius:7px;padding:8px 10px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;}
+  .portal-overall .v{font-family:var(--mono);font-weight:800;color:var(--accent-dark);font-size:16px;}
+  .portal-comment{font-size:12.5px;color:var(--ink);line-height:1.55;background:var(--bg);border-left:3px solid var(--primary);padding:8px 10px;border-radius:0 6px 6px 0;}
+  .portal-week-items{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;}
+  .portal-week-item{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;padding:6px 10px;background:var(--bg);border-radius:6px;}
+  .portal-week-item .k{color:var(--ink-soft);}
+  .portal-week-item .v{font-weight:700;color:var(--ink);}
+
+  @media (max-width:720px){
+    .portal-columns{grid-template-columns:1fr;}
+    #app{padding:14px;}
+    .float-panel{width:100%;position:static !important;margin-bottom:14px;}
+    .uq-canvas{display:flex;flex-direction:column;}
+  }
+</style>
+</head>
+<body>
+<div id="app">Đang tải…</div>
+
+<div id="modal-overlay" class="modal-overlay">
+  <div class="modal-box">
+    <h3>Thêm cột theo dõi mới</h3>
+    <label for="modal-col-name">Tên cột</label>
+    <input type="text" id="modal-col-name" placeholder="VD: Homework, Attendance...">
+    <label>Kiểu nhập liệu</label>
+    <div class="modal-type-options">
+      <label><input type="radio" name="modal-col-type" value="text" checked> Văn bản / số (Text)</label>
+      <label><input type="radio" name="modal-col-type" value="checkbox"> Checkbox (Có / Không)</label>
+      <label><input type="radio" name="modal-col-type" value="select"> Danh sách chọn (Dropdown)</label>
+    </div>
+    <div id="modal-options-wrap" style="display:none;">
+      <label for="modal-col-options">Các lựa chọn (cách nhau bằng dấu phẩy)</label>
+      <input type="text" id="modal-col-options" placeholder="VD: Đạt, Chưa đạt, Xuất sắc">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="modal-cancel">Hủy</button>
+      <button class="btn primary" id="modal-confirm">Thêm cột</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirm-overlay" class="modal-overlay">
+  <div class="modal-box">
+    <h3>Xác nhận</h3>
+    <p id="confirm-msg" style="font-size:13px;color:var(--ink-soft);line-height:1.55;margin:0;"></p>
+    <div class="modal-actions">
+      <button class="btn" id="confirm-cancel-btn">Hủy</button>
+      <button class="btn danger" id="confirm-ok-btn">Xóa</button>
+    </div>
+  </div>
+</div>
+
+<div id="import-overlay" class="modal-overlay">
+  <div class="modal-box">
+    <h3>Nhập danh sách học sinh</h3>
+    <p id="import-msg" style="font-size:13px;color:var(--ink-soft);line-height:1.55;"></p>
+    <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;">
+      <button class="btn" id="import-cancel-btn">Hủy</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="import-append-btn">Thêm vào danh sách</button>
+        <button class="btn primary" id="import-replace-btn">Thay thế toàn bộ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="copy-overlay" class="modal-overlay">
+  <div class="modal-box" style="width:520px;">
+    <h3>Sao chép dữ liệu cho Google Sheets</h3>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin:0 0 8px;">Trình duyệt chặn copy tự động ở đây — bấm vào ô bên dưới, chọn tất cả (Ctrl+A / Cmd+A), sao chép (Ctrl+C / Cmd+C), rồi mở Google Sheets và dán (Ctrl+V) vào ô đầu tiên.</p>
+    <textarea id="copy-textarea" readonly style="width:100%;height:180px;border:1px solid var(--border);border-radius:7px;padding:8px;font-family:'JetBrains Mono',monospace;font-size:11px;resize:vertical;"></textarea>
+    <div class="modal-actions"><button class="btn primary" id="copy-close-btn">Đóng</button></div>
+  </div>
+</div>
+
+<div id="sync-overlay" class="modal-overlay">
+  <div class="modal-box" style="width:460px;">
+    <h3>Kết nối Google Sheet</h3>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.55;margin:0 0 4px;">Dán link Web App (kết thúc bằng <code class="tag">/exec</code>) từ Apps Script bạn đã deploy trên Google Sheet. Đây là nơi lưu trữ dữ liệu duy nhất — không còn lưu trong trình duyệt.</p>
+    <label for="sync-url-input" style="display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin:12px 0 5px;">Apps Script Web App URL</label>
+    <input type="text" id="sync-url-input" placeholder="https://script.google.com/macros/s/.../exec">
+    <div class="modal-actions">
+      <button class="btn" id="sync-cancel-btn">Đóng</button>
+      <button class="btn primary" id="sync-run-btn">Kết nối &amp; tải dữ liệu</button>
+    </div>
+  </div>
+</div>
+
+<div id="addclass-overlay" class="modal-overlay">
+  <div class="modal-box" style="width:380px;">
+    <h3>Thêm lớp mới</h3>
+    <label for="addclass-name-input" style="display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin:6px 0 5px;">Tên lớp</label>
+    <input type="text" id="addclass-name-input" placeholder="VD: Lớp 2A1, Stage 2...">
+    <div class="modal-actions">
+      <button class="btn" id="addclass-cancel-btn">Hủy</button>
+      <button class="btn primary" id="addclass-confirm-btn">Thêm lớp</button>
+    </div>
+  </div>
+</div>
+
+<div id="manageclasses-overlay" class="modal-overlay">
+  <div class="modal-box" style="width:420px;">
+    <h3>Quản lý lớp</h3>
+    <p style="font-size:12px;color:var(--ink-soft);margin:0 0 10px;">Đổi tên lưu tự động khi bạn rời khỏi ô. Xóa lớp chỉ xóa khỏi danh sách đang xem — dữ liệu trên Google Sheet vẫn còn nguyên, không bị xóa theo.</p>
+    <div id="manageclasses-list"></div>
+    <div class="modal-actions">
+      <button class="btn primary" id="manageclasses-close-btn">Xong</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================= STATE ============================= */
+let classes = []; // [{id, name}] — dynamic list of classes/tabs, in display order
+
+const SKILLS = [
+  {key:'listen', label:'Nghe (Listening)'},
+  {key:'speak',  label:'Nói (Speaking)'},
+  {key:'read',   label:'Đọc (Reading)'},
+  {key:'write',  label:'Viết (Writing)'},
+  {key:'uoe',    label:'Use of English'},
+];
+
+let data = {}; // classId -> {students, weeks, weekData, weekComments, standards, units, unitData, unitComments}
+let ui = {
+  view: 'portal',       // teacher | portal — defaults to portal so a shared link opens straight in for parents
+  classId: null,
+  tab: 'students',       // students | weekly | unitquiz
+  ready: false,
+  portalQuery: '',
+};
+let sheetSyncUrl = ''; // Apps Script Web App /exec URL, kept in localStorage
+
+function uid(prefix){ return prefix + '_' + Math.random().toString(36).slice(2,9); }
+
+function getClass(id){ return classes.find(c => c.id === id); }
+function className(id){ const c = getClass(id); return c ? c.name : ''; }
+
+function emptyStageData(){
+  return {
+    students: [],
+    weeks: [],          // {id, name, columns:[{id,name}]}
+    weekData: {},        // weekId -> studentId -> {colId: value}
+    weekComments: {},     // weekId -> studentId -> text
+    standards: [],       // {id, text}
+    units: [],           // {id, name, skills:{key:{max,numQ}}, standardIds:[]}
+    unitData: {},         // unitId -> studentId -> {skillKey: score}
+    unitComments: {},     // unitId -> studentId -> text
+  };
+}
+
+function newWeek(n){
+  return { id: uid('week'), name: 'Tuần ' + n, columns: [
+    {id: uid('col'), name:'Stationery', type:'text', options:[]},
+    {id: uid('col'), name:'LMS Quiz', type:'text', options:[]},
+    {id: uid('col'), name:'Spelling', type:'text', options:[]},
+  ]};
+}
+function newUnit(n){
+  const skills = {};
+  SKILLS.forEach(s => skills[s.key] = {max:10, numQ:10});
+  return { id: uid('unit'), name: 'Unit ' + n, skills, standardIds: [] };
+}
+
+let hasUnsavedChanges = false;
+function saveStage(classId){
+  hasUnsavedChanges = true;
+  if(classId){ dirtyClasses.add(classId); scheduleAutoSave(); }
+}
+
+/* ============================= GOOGLE SHEET DATA LAYER ============================= */
+/* No window.storage anywhere — Google Sheet (via Apps Script) is the only data store.
+   sheetSyncUrl is the one thing kept in localStorage (just a URL string, not data). */
+
+function loadSyncUrl(){
+  try{ return localStorage.getItem('esl-dashboard-sync-url') || ''; }catch(e){ return ''; }
+}
+function saveSyncUrl(url){
+  try{ localStorage.setItem('esl-dashboard-sync-url', url); }catch(e){ /* ignore */ }
+}
+
+/** Mirrors Code.gs's parseBlocks_(): turns the 2-row grouped-header sheet
+ *  layout back into { blocks:[{name,itemCols:[{name,col}],commentCol}], dataRows } */
+function parseBlocksFromRows(rows){
+  if(!rows || rows.length < 2) return {blocks:[], dataRows:[]};
+  const row1 = rows[0], row2 = rows[1];
+  const blocks = [];
+  let col = 3;
+  while(col < row1.length){
+    const label = row1[col];
+    if(label){
+      let span = 1;
+      while(col + span < row1.length && !row1[col + span]) span++;
+      const itemCols = [];
+      for(let c = col; c < col + span - 1; c++) itemCols.push({name: row2[c], col: c});
+      blocks.push({name: String(label), itemCols, commentCol: col + span - 1});
+      col += span;
+    } else col++;
+  }
+  return {blocks, dataRows: rows.length > 2 ? rows.slice(2) : []};
+}
+
+function studentsFromRows(rows){
+  if(!rows || rows.length < 2) return [];
+  return rows.slice(1)
+    .filter(r => (r[0] ?? '').toString().trim() !== '')
+    .map(r => ({ id: uid('stu'), sid: (r[0]??'').toString().trim(), name: (r[1]??'').toString(), cls: (r[2]??'').toString() }));
+}
+
+function weeksFromRows(weeklyRows, students){
+  const {blocks, dataRows} = parseBlocksFromRows(weeklyRows);
+  const bySid = {}; students.forEach(s => { bySid[s.sid.toLowerCase()] = s; });
+  const weeks = blocks.map(b => ({
+    id: uid('week'), name: b.name,
+    columns: b.itemCols.map(ic => ({id: uid('col'), name: (ic.name??'').toString(), type:'text', options:[], _col: ic.col})),
+    _commentCol: b.commentCol,
+  }));
+  const weekData = {}, weekComments = {};
+  dataRows.forEach(row => {
+    const sid = (row[0]??'').toString().trim();
+    const student = bySid[sid.toLowerCase()];
+    if(!student) return;
+    weeks.forEach((w, wi) => {
+      const block = blocks[wi];
+      if(!weekData[w.id]) weekData[w.id] = {};
+      weekData[w.id][student.id] = {};
+      w.columns.forEach(c => { weekData[w.id][student.id][c.id] = (row[c._col] ?? '').toString(); });
+      if(!weekComments[w.id]) weekComments[w.id] = {};
+      weekComments[w.id][student.id] = (row[block.commentCol] ?? '').toString();
+    });
+  });
+  weeks.forEach(w => w.columns.forEach(c => { delete c._col; }));
+  weeks.forEach(w => { delete w._commentCol; });
+  return {weeks, weekData, weekComments};
+}
+
+function unitsFromRows(unitRows, students){
+  const {blocks, dataRows} = parseBlocksFromRows(unitRows);
+  const bySid = {}; students.forEach(s => { bySid[s.sid.toLowerCase()] = s; });
+  const units = blocks.map(b => {
+    const skills = {};
+    SKILLS.forEach((sk, i) => {
+      const col = b.itemCols[i];
+      const m = col && col.name ? col.name.toString().match(/max\s*(\d+(\.\d+)?)/i) : null;
+      skills[sk.key] = {max: m ? parseFloat(m[1]) : 10, numQ: 10};
+    });
+    return {id: uid('unit'), name: b.name, skills, standardIds: [], _block: b};
+  });
+  const unitData = {}, unitComments = {};
+  dataRows.forEach(row => {
+    const sid = (row[0]??'').toString().trim();
+    const student = bySid[sid.toLowerCase()];
+    if(!student) return;
+    units.forEach(u => {
+      const b = u._block;
+      if(!unitData[u.id]) unitData[u.id] = {};
+      unitData[u.id][student.id] = {};
+      SKILLS.forEach((sk, i) => {
+        const col = b.itemCols[i];
+        if(col) unitData[u.id][student.id][sk.key] = (row[col.col] ?? '').toString();
+      });
+      if(!unitComments[u.id]) unitComments[u.id] = {};
+      unitComments[u.id][student.id] = (row[b.commentCol] ?? '').toString();
+    });
+  });
+  units.forEach(u => { delete u._block; });
+  return {units, unitData, unitComments};
+}
+
+async function fetchSheetJson(params){
+  const url = sheetSyncUrl + (sheetSyncUrl.includes('?') ? '&' : '?') + params;
+  const res = await fetch(url, {method:'GET'});
+  if(!res.ok) throw new Error('HTTP ' + res.status);
+  return await res.json();
+}
+
+/** Loads every class found on the Sheet and rebuilds `classes` + `data` from scratch. */
+async function loadAllFromSheet(){
+  const json = await fetchSheetJson('action=readAll');
+  if(!json.ok) throw new Error(json.error || 'unknown error');
+  const oldStandards = {}; // preserve in-memory standards (not sheet-synced yet) across a reload, keyed by class name
+  classes.forEach(c => { oldStandards[c.name] = data[c.id]?.standards; });
+
+  const newClasses = [];
+  const newData = {};
+  Object.keys(json.classes).forEach(name => {
+    const entry = json.classes[name];
+    const id = uid('cls');
+    newClasses.push({id, name});
+    const students = studentsFromRows(entry.studentsRows);
+    const {weeks, weekData, weekComments} = weeksFromRows(entry.weeklyRows, students);
+    const {units, unitData, unitComments} = unitsFromRows(entry.unitRows, students);
+    newData[id] = {students, weeks, weekData, weekComments, standards: oldStandards[name] || [], units, unitData, unitComments};
+  });
+  classes = newClasses;
+  data = newData;
+  if(!ui.classId || !getClass(ui.classId)) ui.classId = classes[0] ? classes[0].id : null;
+}
+
+async function saveClassesToSheet(classIds){
+  const payload = {classes: {}};
+  classIds.forEach(id => {
+    const c = getClass(id);
+    if(!c) return;
+    payload.classes[c.name] = {
+      studentsRows: buildStudentRows(id),
+      weeklyRows: buildWeeklyRows(id, {checkboxAsBool:true}).rows,
+      unitRows: buildUnitRows(id).rows,
+    };
+  });
+  if(!Object.keys(payload.classes).length) return;
+  const res = await fetch(sheetSyncUrl, {
+    method: 'POST',
+    headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json();
+  if(!json.ok) throw new Error(json.error || 'unknown error');
+}
+
+async function saveAllToSheet(){
+  showToast('Đang lưu lên Google Sheet…');
+  try{
+    await saveClassesToSheet(classes.map(c => c.id));
+    dirtyClasses.clear();
+    hasUnsavedChanges = false;
+    showToast('Đã lưu xong lên Google Sheet.');
+  }catch(e){
+    console.error('Save failed', e);
+    showToast('Lưu thất bại: ' + e.message);
+  }
+}
+
+async function reloadAllFromSheet(){
+  showToast('Đang tải lại từ Google Sheet…');
+  try{
+    await loadAllFromSheet();
+    dirtyClasses.clear();
+    hasUnsavedChanges = false;
+    showToast('Đã tải lại dữ liệu mới nhất.');
+    render();
+  }catch(e){
+    console.error('Reload failed', e);
+    showToast('Tải lại thất bại: ' + e.message);
+  }
+}
+
+/* ---------- Auto-save: debounced, only re-syncs classes that actually changed ---------- */
+let dirtyClasses = new Set();
+let autoSaveTimer = null;
+
+function scheduleAutoSave(){
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(runAutoSave, 10000);
+}
+
+async function runAutoSave(){
+  if(!sheetSyncUrl || dirtyClasses.size === 0) return;
+  const toSave = Array.from(dirtyClasses).filter(id => getClass(id));
+  dirtyClasses.clear();
+  try{
+    await saveClassesToSheet(toSave);
+    if(dirtyClasses.size === 0){ hasUnsavedChanges = false; render(); }
+  }catch(e){
+    console.error('Auto-save failed', e);
+    toSave.forEach(id => dirtyClasses.add(id)); // retry on next change
+    showToast('Tự động lưu thất bại: ' + e.message);
+  }
+}
+
+function computeUnitAverage(classId, unitId, studentId){
+  const st = data[classId];
+  const unit = st.units.find(u => u.id === unitId);
+  if(!unit) return '';
+  let total = 0, count = 0;
+  SKILLS.forEach(sk => {
+    const cfg = unit.skills[sk.key];
+    const score = st.unitData[unitId]?.[studentId]?.[sk.key];
+    if(cfg && cfg.max > 0 && score !== undefined && score !== '' && score !== null){
+      total += (parseFloat(score) / cfg.max) * 100;
+      count++;
+    }
+  });
+  return count ? (total / count).toFixed(1) : '';
+}
+
+/* ============================= EXCEL EXPORT ============================= */
+function downloadWorkbook(wb, filename){
+  try{ XLSX.writeFile(wb, filename); }
+  catch(e){ console.error(e); showToast('Không thể xuất file Excel. Vui lòng thử lại.'); }
+}
+
+function buildStudentRows(classId){
+  const st = data[classId];
+  const rows = [['Student Login','Full name','ESL Class']];
+  st.students.forEach(s => rows.push([s.sid, s.name, s.cls]));
+  return rows;
+}
+
+function exportStudents(classId){
+  const rows = buildStudentRows(classId);
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:14},{wch:26},{wch:14}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Danh sach HS');
+  downloadWorkbook(wb, `DanhSachHocSinh_${className(classId).replace(/\s+/g,'')}.xlsx`);
+}
+
+function downloadStudentTemplate(){
+  const rows = [
+    ['Student Login','Full name','ESL Class'],
+    ['HS001','Nguyễn Văn A','2A1'],
+    ['HS002','Trần Thị B','2A1'],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:14},{wch:26},{wch:14}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Mau danh sach');
+  downloadWorkbook(wb, 'Mau_DanhSachHocSinh.xlsx');
+}
+
+function handleStudentFileUpload(file){
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try{
+      const wb = XLSX.read(e.target.result, {type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+      const dataRows = rows.slice(1).filter(r => r.some(cell => (cell ?? '').toString().trim() !== ''));
+      if(!dataRows.length){ showToast('Không tìm thấy dữ liệu học sinh trong file. Hãy dùng đúng file mẫu (dòng đầu là tiêu đề, từ dòng 2 là dữ liệu).'); return; }
+      const imported = dataRows.map(r => ({
+        id: uid('stu'),
+        sid: (r[0] ?? '').toString().trim(),
+        name: (r[1] ?? '').toString().trim(),
+        cls: (r[2] ?? '').toString().trim(),
+      }));
+      showImportChoice(imported);
+    }catch(err){
+      console.error(err);
+      showToast('Không đọc được file này. Vui lòng dùng đúng định dạng từ nút "Tải file mẫu" (.xlsx).');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function buildWeeklyRows(classId, opts){
+  opts = opts || {};
+  const st = data[classId];
+  const row1 = ['','',''];
+  const row2 = ['Student Login','Full name','ESL Class'];
+  const merges = [{s:{r:0,c:0},e:{r:1,c:0}}, {s:{r:0,c:1},e:{r:1,c:1}}, {s:{r:0,c:2},e:{r:1,c:2}}];
+  let col = 3;
+  st.weeks.forEach(w => {
+    const span = w.columns.length + 1; // + comment col
+    row1.push(w.name); for(let i=1;i<span;i++) row1.push('');
+    if(span > 1) merges.push({s:{r:0,c:col}, e:{r:0,c:col+span-1}});
+    w.columns.forEach(c => row2.push(c.name));
+    row2.push('Nhận xét');
+    col += span;
+  });
+  const rows = [row1, row2];
+  st.students.forEach(s => {
+    const r = [s.sid, s.name, s.cls];
+    st.weeks.forEach(w => {
+      w.columns.forEach(c => {
+        const raw = st.weekData[w.id]?.[s.id]?.[c.id] ?? '';
+        if(c.type === 'checkbox'){
+          r.push(opts.checkboxAsBool ? (raw === 'true' ? 'TRUE' : 'FALSE') : (raw === 'true' ? 'Có' : ''));
+        } else {
+          r.push(raw);
+        }
+      });
+      r.push((st.weekComments[w.id]?.[s.id] ?? '').replace('__LOADING__',''));
+    });
+    rows.push(r);
+  });
+  return {rows, merges};
+}
+
+function exportWeekly(classId){
+  const st = data[classId];
+  if(!st.weeks.length){ showToast('Chưa có tuần nào để xuất.'); return; }
+  const {rows, merges} = buildWeeklyRows(classId);
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!merges'] = merges;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Weekly Tracker');
+  downloadWorkbook(wb, `WeeklyTracker_${className(classId).replace(/\s+/g,'')}.xlsx`);
+}
+
+function buildUnitRows(classId){
+  const st = data[classId];
+  const row1 = ['','',''];
+  const row2 = ['Student Login','Full name','ESL Class'];
+  const merges = [{s:{r:0,c:0},e:{r:1,c:0}}, {s:{r:0,c:1},e:{r:1,c:1}}, {s:{r:0,c:2},e:{r:1,c:2}}];
+  let col = 3;
+  st.units.forEach(u => {
+    const span = SKILLS.length + 2; // + avg + comment
+    row1.push(u.name); for(let i=1;i<span;i++) row1.push('');
+    merges.push({s:{r:0,c:col}, e:{r:0,c:col+span-1}});
+    SKILLS.forEach(sk => row2.push(sk.label + ` (max ${u.skills[sk.key].max})`));
+    row2.push('TB (%)'); row2.push('Nhận xét');
+    col += span;
+  });
+  const rows = [row1, row2];
+  st.students.forEach(s => {
+    const r = [s.sid, s.name, s.cls];
+    st.units.forEach(u => {
+      SKILLS.forEach(sk => r.push(st.unitData[u.id]?.[s.id]?.[sk.key] ?? ''));
+      r.push(computeUnitAverage(classId, u.id, s.id));
+      r.push((st.unitComments[u.id]?.[s.id] ?? '').replace('__LOADING__',''));
+    });
+    rows.push(r);
+  });
+  return {rows, merges};
+}
+
+function exportUnits(classId){
+  const st = data[classId];
+  if(!st.units.length){ showToast('Chưa có unit quiz nào để xuất.'); return; }
+  const {rows, merges} = buildUnitRows(classId);
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!merges'] = merges;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Unit Quiz');
+  downloadWorkbook(wb, `UnitQuiz_${className(classId).replace(/\s+/g,'')}.xlsx`);
+}
+
+/* ============================= COPY FOR GOOGLE SHEETS ============================= */
+function rowsToTsv(rows){
+  return rows.map(r => r.map(cell => (cell ?? '').toString().replace(/\t/g,' ').replace(/\r?\n/g,' ')).join('\t')).join('\n');
+}
+async function copyTsv(rows){
+  const tsv = rowsToTsv(rows);
+  try{
+    await navigator.clipboard.writeText(tsv);
+    showToast('Đã sao chép — mở Google Sheets và dán (Ctrl+V) vào ô đầu tiên.');
+  }catch(e){
+    document.getElementById('copy-textarea').value = tsv;
+    document.getElementById('copy-overlay').style.display = 'flex';
+    setTimeout(() => { const ta = document.getElementById('copy-textarea'); ta.focus(); ta.select(); }, 30);
+  }
+}
+function copyStudentsForSheets(classId){
+  const st = data[classId];
+  if(!st.students.length){ showToast('Chưa có học sinh nào để sao chép.'); return; }
+  copyTsv(buildStudentRows(classId));
+}
+function copyWeeklyForSheets(classId){
+  const st = data[classId];
+  if(!st.weeks.length){ showToast('Chưa có tuần nào để sao chép.'); return; }
+  copyTsv(buildWeeklyRows(classId, {checkboxAsBool:true}).rows);
+}
+function copyUnitsForSheets(classId){
+  const st = data[classId];
+  if(!st.units.length){ showToast('Chưa có unit quiz nào để sao chép.'); return; }
+  copyTsv(buildUnitRows(classId).rows);
+}
+
+/* ============================= RENDER HELPERS ============================= */
+function esc(s){ return (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function svgPlus(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`; }
+function svgDownload(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0l-4.5-4.5M12 16l4.5-4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>`; }
+function svgUpload(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V7m0 0l-4.5 4.5M12 7l4.5 4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>`; }
+function svgSheet(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>`; }
+function svgSearch(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>`; }
+function svgChevron(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="chev"><path d="M9 6l6 6-6 6"/></svg>`; }
+
+function columnTypeBadge(c){
+  if(c.type === 'checkbox') return '☑ Checkbox';
+  if(c.type === 'select') return '▾ ' + (c.options||[]).slice(0,2).join('/') + ((c.options||[]).length>2 ? '…' : '');
+  return 'Abc Text';
+}
+
+function renderWeekCellInput(w, c, s, val){
+  if(c.type === 'checkbox'){
+    return `<div style="text-align:center;"><input type="checkbox" data-week-cell="1" data-week="${w.id}" data-col="${c.id}" data-id="${esc(s.id)}" ${val==='true'?'checked':''}></div>`;
+  }
+  if(c.type === 'select'){
+    const opts = (c.options||[]).map(o => `<option value="${esc(o)}" ${val===o?'selected':''}>${esc(o)}</option>`).join('');
+    return `<select data-week-cell="1" data-week="${w.id}" data-col="${c.id}" data-id="${esc(s.id)}"><option value="">—</option>${opts}</select>`;
+  }
+  return `<input type="text" data-week-cell="1" data-week="${w.id}" data-col="${c.id}" data-id="${esc(s.id)}" value="${esc(val)}">`;
+}
+
+/* ---------- Panel: Student list ---------- */
+function renderStudents(classId){
+  const st = data[classId];
+  const rows = st.students.map((s,i) => `
+    <tr>
+      <td style="color:var(--ink-soft);font-family:var(--mono);font-size:11px;">${i+1}</td>
+      <td><input type="text" data-student-field="sid" data-id="${esc(s.id)}" value="${esc(s.sid)}"></td>
+      <td><input type="text" data-student-field="name" data-id="${esc(s.id)}" value="${esc(s.name)}"></td>
+      <td><input type="text" data-student-field="cls" data-id="${esc(s.id)}" value="${esc(s.cls)}"></td>
+      <td><button class="btn xs danger" data-action="removeStudent" data-id="${esc(s.id)}">Xóa</button></td>
+    </tr>`).join('');
+
+  return `
+  <div class="panel">
+    <div class="panel-head">
+      <div><h2>Danh sách học sinh</h2><div class="hint">Nguồn dữ liệu gốc — các tác vụ khác tự lấy tên, lớp từ đây. Tải lên từ file mẫu: cột theo đúng thứ tự Student Login – Full name – ESL Class, bỏ qua dòng tiêu đề.</div></div>
+      <div class="actions">
+        <button class="btn primary" data-action="addStudent">${svgPlus()} Thêm học sinh</button>
+        <button class="btn" data-action="downloadTemplate">${svgDownload()} Tải file mẫu</button>
+        <label class="btn accent" for="studentFileInput">${svgUpload()} Tải lên danh sách</label>
+        <input type="file" id="studentFileInput" accept=".xlsx,.xls,.csv" style="display:none">
+        <button class="btn" data-action="exportStudents">${svgDownload()} Xuất Excel</button>
+        <button class="btn" data-action="copyStudentsSheets" title="Copy dữ liệu, dán trực tiếp vào Google Sheets">${svgSheet()} Copy cho Google Sheets</button>
+      </div>
+    </div>
+    ${st.students.length ? `
+    <div class="tablewrap"><table>
+      <thead><tr><th style="width:34px;">#</th><th style="width:140px;">Student Login</th><th>Full name</th><th style="width:160px;">ESL Class</th><th style="width:70px;"></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>` : `
+    <div class="empty-state"><b>Chưa có học sinh nào</b>Bấm “Thêm học sinh” để bắt đầu danh sách lớp.</div>`}
+  </div>`;
+}
+
+/* ---------- Panel: Weekly tracker ---------- */
+function renderWeekly(classId){
+  const st = data[classId];
+  if(!st.students.length){
+    return `<div class="panel"><div class="empty-state"><b>Chưa có học sinh</b>Hãy thêm học sinh ở tab “Danh sách học sinh” trước.</div></div>`;
+  }
+
+  let theadRow1 = `<th class="sticky-col col-id">Student Login</th><th class="sticky-col col-name">Full name</th><th class="sticky-col col-cls">ESL Class</th>`;
+  let theadRow2 = `<th class="sticky-col col-id"></th><th class="sticky-col col-name"></th><th class="sticky-col col-cls"></th>`;
+
+  st.weeks.forEach(w => {
+    theadRow1 += `<th class="week-block-head" colspan="${w.columns.length + 2}">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <input type="text" data-action-input="renameWeek" data-week="${w.id}" value="${esc(w.name)}" style="background:transparent;border:none;font-weight:700;color:inherit;width:90px;font-size:12px;">
+        <span>
+          <button class="btn xs ghost" data-action="addColumn" data-week="${w.id}" title="Thêm cột theo dõi">${svgPlus()}</button>
+          <button class="btn xs ghost" data-action="removeWeek" data-week="${w.id}" title="Xóa tuần này" style="color:var(--danger);">✕</button>
+        </span>
+      </div>
+    </th>`;
+    w.columns.forEach(c => {
+      theadRow2 += `<th>
+        <div style="display:flex;flex-direction:column;gap:1px;">
+          <input class="colname-input" type="text" data-week-colname="${w.id}" data-col="${c.id}" value="${esc(c.name)}">
+          <span style="font-size:9.5px;font-weight:600;color:var(--ink-soft);text-transform:none;letter-spacing:0;">${columnTypeBadge(c)}</span>
+        </div>
+        <span class="col-x" data-action="removeColumn" data-week="${w.id}" data-col="${c.id}" title="Xóa cột">✕</span>
+      </th>`;
+    });
+    theadRow2 += `<th style="min-width:170px;">Nhận xét</th>`;
+  });
+
+  const bodyRows = st.students.map(s => {
+    let cells = `
+      <td class="sticky-col col-id" style="font-family:var(--mono);font-size:11.5px;" title="${esc(s.sid)}">${esc(s.sid)}</td>
+      <td class="sticky-col col-name" style="font-weight:600;" title="${esc(s.name)}">${esc(s.name)}</td>
+      <td class="sticky-col col-cls" style="color:var(--ink-soft);" title="${esc(s.cls)}">${esc(s.cls)}</td>`;
+    st.weeks.forEach(w => {
+      w.columns.forEach(c => {
+        const val = st.weekData[w.id]?.[s.id]?.[c.id] ?? '';
+        cells += `<td>${renderWeekCellInput(w, c, s, val)}</td>`;
+      });
+      const comment = st.weekComments[w.id]?.[s.id] ?? '';
+      cells += `<td class="comment-cell">
+        <textarea data-week-comment="1" data-week="${w.id}" data-id="${esc(s.id)}" rows="2" placeholder="Gõ nhận xét…">${esc(comment)}</textarea>
+      </td>`;
+    });
+    return `<tr>${cells}</tr>`;
+  }).join('');
+
+  return `
+  <div class="panel">
+    <div class="panel-head">
+      <div><h2>Weekly Task Tracker</h2><div class="hint">Cột ID / Tên / Lớp cố định khi cuộn ngang. Gõ nhận xét trực tiếp vào ô cuối mỗi tuần.</div></div>
+      <div class="actions">
+        <button class="btn primary" data-action="addWeek">${svgPlus()} Thêm tuần</button>
+        <button class="btn" data-action="exportWeekly">${svgDownload()} Xuất Excel</button>
+        <button class="btn" data-action="copyWeeklySheets" title="Copy dữ liệu, dán trực tiếp vào Google Sheets">${svgSheet()} Copy cho Google Sheets</button>
+      </div>
+    </div>
+    ${st.weeks.length ? `
+    <div class="tablewrap"><table class="weekly-table">
+      <thead><tr>${theadRow1}</tr><tr>${theadRow2}</tr></thead>
+      <tbody>${bodyRows}</tbody>
+    </table></div>` : `<div class="empty-state"><b>Chưa có tuần nào</b>Bấm “Thêm tuần” để bắt đầu Week 1.</div>`}
+  </div>`;
+}
+
+/* ---------- Panel: Unit Quiz (two floating windows) ---------- */
+function renderUnitQuiz(classId){
+  const st = data[classId];
+  if(!st.students.length){
+    return `<div class="panel"><div class="empty-state"><b>Chưa có học sinh</b>Hãy thêm học sinh ở tab “Danh sách học sinh” trước.</div></div>`;
+  }
+
+  const standardsHtml = st.standards.map(s => `
+    <div class="standard-row">
+      <textarea data-standard-text="${s.id}" rows="2">${esc(s.text)}</textarea>
+      <span class="x" data-action="removeStandard" data-standard="${s.id}">✕</span>
+    </div>`).join('');
+
+  const stdPanel = `
+  <div class="float-panel" id="panel-standards" style="left:0;top:0;">
+    <div class="panel-drag-handle"><b>📐 Chuẩn (Standards)</b><span class="grip">⠿⠿</span></div>
+    <div class="float-body">
+      <div class="unitpanel-note">Danh sách chuẩn dùng để gán cho từng Unit Quiz bên panel kế.</div>
+      ${standardsHtml || '<div class="footnote">Chưa có chuẩn nào.</div>'}
+      <button class="btn xs primary" data-action="addStandard" style="margin-top:6px;">${svgPlus()} Thêm chuẩn</button>
+    </div>
+  </div>`;
+
+  const unitBlocks = st.units.map(u => {
+    const skillCfgCells = SKILLS.map(sk => `
+      <td class="skillcfg-row">
+        <span class="skillcfg-label">Max</span>
+        <input type="number" data-skill-cfg="1" data-unit="${u.id}" data-skill="${sk.key}" data-field="max" value="${u.skills[sk.key].max}">
+        <span class="skillcfg-label" style="margin-top:3px;">Số câu</span>
+        <input type="number" data-skill-cfg="1" data-unit="${u.id}" data-skill="${sk.key}" data-field="numQ" value="${u.skills[sk.key].numQ}">
+      </td>`).join('');
+
+    const rows = st.students.map(s => {
+      const scoreCells = SKILLS.map(sk => {
+        const val = st.unitData[u.id]?.[s.id]?.[sk.key] ?? '';
+        return `<td><input type="number" data-unit-score="1" data-unit="${u.id}" data-skill="${sk.key}" data-id="${esc(s.id)}" value="${esc(val)}"></td>`;
+      }).join('');
+      const avg = computeUnitAverage(classId, u.id, s.id);
+      const comment = st.unitComments[u.id]?.[s.id] ?? '';
+      return `<tr>
+        <td style="font-family:var(--mono);font-size:11px;">${esc(s.sid)}</td>
+        <td style="font-weight:600;">${esc(s.name)}</td>
+        ${scoreCells}
+        <td class="avg-cell" id="avg-${u.id}-${s.id}">${avg ? avg + '%' : '—'}</td>
+        <td class="comment-cell">
+          <textarea data-unit-comment="1" data-unit="${u.id}" data-id="${esc(s.id)}" rows="2" placeholder="Gõ nhận xét…">${esc(comment)}</textarea>
+        </td>
+      </tr>`;
+    }).join('');
+
+    const chips = st.standards.map(s => `
+      <label class="std-chip ${u.standardIds.includes(s.id) ? 'checked':''}">
+        <input type="checkbox" data-action="toggleStandard" data-unit="${u.id}" data-standard="${s.id}" ${u.standardIds.includes(s.id)?'checked':''}>
+        ${esc(s.text.slice(0,34))}${s.text.length>34?'…':''}
+      </label>`).join('');
+
+    return `
+    <div class="unit-block">
+      <div class="unit-block-head">
+        <input class="unit-name-input" type="text" data-action-input="renameUnit" data-unit="${u.id}" value="${esc(u.name)}">
+        <div class="actions">
+          <button class="btn xs danger" data-action="removeUnit" data-unit="${u.id}">Xóa unit</button>
+        </div>
+      </div>
+      <div class="std-chips">${chips || '<span class="footnote">Chưa có chuẩn nào để gán — thêm ở panel “Chuẩn”.</span>'}</div>
+      <div class="tablewrap"><table>
+        <thead>
+          <tr><th style="min-width:100px;">Student Login</th><th style="min-width:140px;">Full name</th>${SKILLS.map(sk=>`<th style="min-width:80px;">${sk.label}</th>`).join('')}<th style="min-width:70px;">TB (%)</th><th style="min-width:160px;">Nhận xét</th></tr>
+          <tr class="skillcfg-row"><td></td><td style="color:var(--ink-soft);font-size:11px;">Cấu hình điểm</td>${skillCfgCells}<td></td><td></td></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+  }).join('');
+
+  const quizPanel = `
+  <div class="float-panel" id="panel-unitquiz" style="left:360px;top:0;width:min(900px, calc(100% - 360px));max-height:none;">
+    <div class="panel-drag-handle"><b>📝 Unit Quiz Scores</b><span class="grip">⠿⠿</span></div>
+    <div class="float-body" style="max-height:560px;">
+      <div class="actions" style="margin-bottom:12px;">
+        <button class="btn xs primary" data-action="addUnit">${svgPlus()} Thêm Unit</button>
+        <button class="btn xs" data-action="exportUnits">${svgDownload()} Xuất Excel</button>
+        <button class="btn xs" data-action="copyUnitsSheets" title="Copy dữ liệu, dán trực tiếp vào Google Sheets">${svgSheet()} Copy Google Sheets</button>
+      </div>
+      ${unitBlocks || '<div class="footnote">Chưa có unit quiz nào. Bấm “Thêm Unit” để bắt đầu.</div>'}
+    </div>
+  </div>`;
+
+  return `
+  <div class="panel">
+    <div class="panel-head">
+      <div><h2>Unit Quiz &amp; Standards</h2><div class="hint">Hai cửa sổ có thể kéo di chuyển — kéo bằng thanh tiêu đề. Gán chuẩn cho từng unit để theo dõi mức đạt chuẩn.</div></div>
+    </div>
+    <div class="uq-canvas" id="uq-canvas">${stdPanel}${quizPanel}</div>
+  </div>`;
+}
+
+/* ============================= MASTER RENDER ============================= */
+function panelHtml(){
+  if(ui.tab === 'students') return renderStudents(ui.classId);
+  if(ui.tab === 'weekly') return renderWeekly(ui.classId);
+  if(ui.tab === 'unitquiz') return renderUnitQuiz(ui.classId);
+  return '';
+}
+
+function render(){
+  if(!ui.ready){ return; }
+  if(ui.view === 'portal'){ renderPortalView(); return; }
+  renderTeacherView();
+}
+
+function renderLoadingScreen(msg){
+  document.getElementById('app').innerHTML = `
+    <div style="max-width:420px;margin:80px auto;text-align:center;color:var(--ink-soft);font-size:14px;">
+      ${esc(msg || 'Đang tải dữ liệu từ Google Sheet…')}
+    </div>`;
+}
+
+function renderConnectScreen(errorMsg){
+  document.getElementById('app').innerHTML = `
+    <div style="max-width:440px;margin:70px auto;text-align:center;">
+      <h1 style="font-family:'Fraunces',serif;font-size:22px;margin-bottom:8px;">ESL Teacher Desk</h1>
+      <p style="color:var(--ink-soft);font-size:13.5px;margin-bottom:18px;">Kết nối tới Google Sheet (qua Apps Script) để bắt đầu — đây là nơi lưu dữ liệu duy nhất.</p>
+      ${errorMsg ? `<div class="portal-empty" style="margin-bottom:14px;color:var(--danger);border-color:var(--danger-soft);">${esc(errorMsg)}</div>` : ''}
+      <input type="text" id="connect-url-input" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;border:1px solid var(--border);border-radius:9px;padding:11px 14px;font-size:13px;margin-bottom:10px;box-sizing:border-box;">
+      <button class="btn primary" id="connect-btn" style="width:100%;justify-content:center;padding:11px;">Kết nối &amp; tải dữ liệu</button>
+    </div>`;
+  document.getElementById('connect-btn').addEventListener('click', async () => {
+    const url = document.getElementById('connect-url-input').value.trim();
+    if(!url){ showToast('Vui lòng dán link Apps Script Web App.'); return; }
+    sheetSyncUrl = url;
+    saveSyncUrl(url);
+    await initApp();
+  });
+  document.getElementById('connect-url-input').addEventListener('keydown', e => { if(e.key === 'Enter') document.getElementById('connect-btn').click(); });
+}
+
+async function initApp(){
+  sheetSyncUrl = loadSyncUrl();
+  if(!sheetSyncUrl){ renderConnectScreen(); return; }
+  renderLoadingScreen();
+  try{
+    await loadAllFromSheet();
+    ui.ready = true;
+    hasUnsavedChanges = false;
+    render();
+  }catch(e){
+    console.error('Initial load failed', e);
+    renderConnectScreen('Không tải được dữ liệu (' + e.message + '). Kiểm tra lại link, hoặc thử lại.');
+  }
+}
+
+function renderTeacherView(){
+  const app = document.getElementById('app');
+  const st = data[ui.classId] || emptyStageData();
+  const classPills = classes.map(c => `
+    <button class="stage-btn ${ui.classId===c.id?'active':''}" data-action="switchClass" data-class="${c.id}"><span class="dot"></span>${esc(c.name)}</button>
+  `).join('');
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">📘</div>
+        <div><h1>ESL Teacher Desk</h1><span>Quản lý học sinh · Weekly Tracker · Unit Quiz</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button class="btn ghost" data-action="openPortal" title="Trang tra cứu dành cho phụ huynh">${svgSearch()} Student Report Portal</button>
+        <button class="btn ${hasUnsavedChanges ? 'accent' : ''}" data-action="saveNow" title="Lưu dữ liệu hiện tại lên Google Sheet">${svgSheet()} ${hasUnsavedChanges ? 'Lưu lên Sheet ●' : 'Đã lưu'}</button>
+        <button class="btn ghost" data-action="reloadNow" title="Tải lại dữ liệu mới nhất từ Google Sheet">↻ Tải lại</button>
+        <button class="btn ghost" data-action="openSync" title="Đổi link Google Sheet đang kết nối">⚙</button>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+      <div class="stage-switch" style="flex-wrap:wrap;">
+        ${classPills || '<span class="footnote" style="padding:0 8px;">Chưa có lớp nào</span>'}
+        <button class="stage-btn" data-action="addClass" title="Thêm lớp mới">${svgPlus()}</button>
+      </div>
+      ${classes.length ? `<button class="btn xs ghost" data-action="openManageClasses" title="Đổi tên / xóa lớp">✎ Quản lý lớp</button>` : ''}
+    </div>
+    ${classes.length ? `
+    <div class="subtabs">
+      <button class="subtab ${ui.tab==='students'?'active':''}" data-action="switchTab" data-tab="students">Danh sách học sinh <span class="n">${st.students.length}</span></button>
+      <button class="subtab ${ui.tab==='weekly'?'active':''}" data-action="switchTab" data-tab="weekly">Weekly Task Tracker <span class="n">${st.weeks.length}</span></button>
+      <button class="subtab ${ui.tab==='unitquiz'?'active':''}" data-action="switchTab" data-tab="unitquiz">Unit Quiz <span class="n">${st.units.length}</span></button>
+    </div>
+    ${panelHtml()}` : `
+    <div class="empty-state"><b>Chưa có lớp nào</b>Bấm dấu "+" ở trên để thêm lớp đầu tiên.</div>`}
+  `;
+  if(ui.tab === 'unitquiz'){ initDraggables(); }
+}
+
+/* ============================= STUDENT REPORT PORTAL ============================= */
+function findStudentBySid(query){
+  if(!query) return null;
+  const q = query.trim().toLowerCase();
+  for(const c of classes){
+    const s = data[c.id].students.find(st2 => (st2.sid || '').trim().toLowerCase() === q);
+    if(s) return {classId: c.id, student: s};
+  }
+  return null;
+}
+
+function renderPortalResult(classId, student){
+  const st = data[classId];
+  const initials = (student.name || '?').trim().split(/\s+/).slice(-1)[0]?.[0]?.toUpperCase() || '?';
+
+  const unitsHtml = st.units.length ? st.units.map((u, idx) => {
+    const isLatest = idx === st.units.length - 1;
+    const skillCells = SKILLS.map(sk => {
+      const cfg = u.skills[sk.key];
+      const score = st.unitData[u.id]?.[student.id]?.[sk.key];
+      const display = (score !== undefined && score !== '') ? `${score}${cfg && cfg.max ? '/' + cfg.max : ''}` : '—';
+      return `<div class="portal-skill"><div class="k">${esc(sk.label)}</div><div class="v">${esc(display)}</div></div>`;
+    }).join('');
+    const avg = computeUnitAverage(classId, u.id, student.id);
+    const comment = st.unitComments[u.id]?.[student.id];
+    const commentText = (comment && comment !== '__LOADING__') ? comment : 'Chưa có nhận xét.';
+    return `
+    <details class="portal-acc" ${isLatest ? 'open' : ''}>
+      <summary>${svgChevron()}<span style="flex:1;margin-left:6px;">${esc(u.name)}</span><span class="badge">${isLatest ? 'Mới nhất' : ''}</span></summary>
+      <div class="portal-acc-body">
+        <div class="portal-skill-grid">${skillCells}</div>
+        <div class="portal-overall"><span>Điểm trung bình</span><span class="v">${avg ? avg + '%' : '—'}</span></div>
+        <div class="portal-comment">${esc(commentText)}</div>
+      </div>
+    </details>`;
+  }).join('') : `<div class="portal-empty">Chưa có dữ liệu Unit Quiz.</div>`;
+
+  const weeksHtml = st.weeks.length ? st.weeks.map((w, idx) => {
+    const isLatest = idx === st.weeks.length - 1;
+    const itemsHtml = w.columns.map(c => {
+      const raw = st.weekData[w.id]?.[student.id]?.[c.id] ?? '';
+      const display = c.type === 'checkbox' ? (raw === 'true' ? 'Có' : 'Không') : (raw || '—');
+      return `<div class="portal-week-item"><span class="k">${esc(c.name)}</span><span class="v">${esc(display)}</span></div>`;
+    }).join('');
+    const comment = st.weekComments[w.id]?.[student.id];
+    const commentText = (comment && comment !== '__LOADING__') ? comment : 'Chưa có nhận xét.';
+    return `
+    <details class="portal-acc" ${isLatest ? 'open' : ''}>
+      <summary>${svgChevron()}<span style="flex:1;margin-left:6px;">${esc(w.name)}</span><span class="badge">${isLatest ? 'Mới nhất' : ''}</span></summary>
+      <div class="portal-acc-body">
+        <div class="portal-week-items">${itemsHtml || '<div class="portal-empty">Chưa có mục theo dõi.</div>'}</div>
+        <div class="portal-comment">${esc(commentText)}</div>
+      </div>
+    </details>`;
+  }).join('') : `<div class="portal-empty">Chưa có dữ liệu Weekly Tracker.</div>`;
+
+  return `
+    <div class="portal-card">
+      <div class="portal-avatar">${esc(initials)}</div>
+      <div>
+        <h2>${esc(student.name || '(chưa có tên)')}</h2>
+        <div class="meta">Student Login: <b>${esc(student.sid)}</b> · ESL Class: <b>${esc(student.cls || '—')}</b> · ${esc(className(classId))}</div>
+      </div>
+    </div>
+    <div class="portal-columns">
+      <div class="portal-col">
+        <h3>📝 Unit Quiz</h3>
+        ${unitsHtml}
+      </div>
+      <div class="portal-col">
+        <h3>📅 Weekly Task Tracker</h3>
+        ${weeksHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderPortalView(){
+  const app = document.getElementById('app');
+  const query = ui.portalQuery;
+  const found = query ? findStudentBySid(query) : null;
+  const totalStudents = classes.reduce((sum, c) => sum + ((data[c.id] && data[c.id].students) ? data[c.id].students.length : 0), 0);
+
+  let resultHtml = '';
+  if(totalStudents === 0){
+    resultHtml = `<div class="portal-empty" style="max-width:460px;margin:22px auto 0;">Hệ thống chưa có dữ liệu học sinh nào. Nếu bạn là giáo viên: hãy vào <b>ESL Teacher Desk</b>, nhập danh sách học sinh, rồi thử tải lại link này.</div>`;
+  } else if(query && !found){
+    resultHtml = `<div class="portal-empty" style="max-width:420px;margin:22px auto 0;">Không tìm thấy học sinh với Student Login <b>${esc(query)}</b>. Vui lòng kiểm tra lại.</div>`;
+  } else if(found){
+    resultHtml = renderPortalResult(found.classId, found.student);
+  }
+
+  app.innerHTML = `
+    <div class="portal-wrap">
+      <button class="portal-back" data-action="closePortal">← ESL Teacher Desk</button>
+      <div class="portal-hero">
+        <h1>Student Report Portal</h1>
+        <p>Nhập Student Login để xem tiến độ học tập.</p>
+      </div>
+      <div class="portal-search">
+        <input type="text" id="portal-search-input" placeholder="VD: HS001" value="${esc(query)}">
+        <button class="btn primary" data-action="portalSearch">${svgSearch()} Tra cứu</button>
+      </div>
+      ${(!query && totalStudents > 0) ? `<div class="portal-hint">Nhập Student Login và bấm Tra cứu (hoặc Enter).</div>` : ''}
+      ${resultHtml}
+    </div>
+  `;
+  const input = document.getElementById('portal-search-input');
+  if(input){ setTimeout(() => { input.focus(); const v = input.value; input.setSelectionRange(v.length, v.length); }, 0); }
+}
+
+function doPortalSearch(){
+  const el = document.getElementById('portal-search-input');
+  ui.portalQuery = el ? el.value.trim() : '';
+  render();
+}
+
+/* ============================= DRAG ============================= */
+function initDraggables(){
+  ['panel-standards','panel-unitquiz'].forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    const handle = el.querySelector('.panel-drag-handle');
+    let dragging = false, ox = 0, oy = 0;
+    handle.addEventListener('mousedown', e => {
+      dragging = true; el.style.position = 'absolute';
+      const rect = el.getBoundingClientRect();
+      ox = e.clientX - rect.left; oy = e.clientY - rect.top;
+      document.body.style.userSelect = 'none';
+    });
+    window.addEventListener('mousemove', e => {
+      if(!dragging) return;
+      const parent = el.parentElement;
+      const prect = parent.getBoundingClientRect();
+      let x = e.clientX - prect.left - ox;
+      let y = e.clientY - prect.top - oy;
+      x = Math.max(0, x); y = Math.max(0, y);
+      el.style.left = x + 'px'; el.style.top = y + 'px';
+    });
+    window.addEventListener('mouseup', () => { dragging = false; document.body.style.userSelect = ''; });
+  });
+}
+
+/* ============================= ACTIONS (click) ============================= */
+const app = document.getElementById('app');
+
+app.addEventListener('click', e => {
+  const t = e.target.closest('[data-action]');
+  if(!t) return;
+  const action = t.getAttribute('data-action');
+  const classId = ui.classId;
+  const st = data[classId];
+
+  switch(action){
+    case 'switchClass': ui.classId = t.getAttribute('data-class'); render(); break;
+    case 'switchTab': ui.tab = t.getAttribute('data-tab'); render(); break;
+    case 'openPortal': ui.view = 'portal'; ui.portalQuery = ''; render(); break;
+    case 'closePortal': ui.view = 'teacher'; render(); break;
+    case 'portalSearch': doPortalSearch(); break;
+    case 'openSync': openSyncModal(); break;
+    case 'saveNow': saveAllToSheet().then(render); break;
+    case 'reloadNow': reloadAllFromSheet(); break;
+    case 'addClass': openAddClassModal(); break;
+    case 'openManageClasses': openManageClassesModal(); break;
+
+    case 'addStudent': {
+      const n = st.students.length + 1;
+      st.students.push({id: uid('stu'), sid:'HS' + String(n).padStart(3,'0'), name:'', cls:''});
+      saveStage(classId, true); render(); break;
+    }
+    case 'removeStudent': {
+      const sid = t.getAttribute('data-id');
+      showConfirm('Xóa học sinh này khỏi danh sách?', () => {
+        st.students = st.students.filter(s => s.id !== sid);
+        saveStage(classId, true); render();
+      });
+      break;
+    }
+    case 'exportStudents': exportStudents(classId); break;
+    case 'copyStudentsSheets': copyStudentsForSheets(classId); break;
+    case 'downloadTemplate': downloadStudentTemplate(); break;
+
+    case 'addWeek': {
+      st.weeks.push(newWeek(st.weeks.length + 1));
+      saveStage(classId, true); render(); break;
+    }
+    case 'removeWeek': {
+      const wid = t.getAttribute('data-week');
+      showConfirm('Xóa toàn bộ tuần này? Dữ liệu đã nhập sẽ mất.', () => {
+        st.weeks = st.weeks.filter(w => w.id !== wid);
+        delete st.weekData[wid]; delete st.weekComments[wid];
+        saveStage(classId, true); render();
+      });
+      break;
+    }
+    case 'addColumn': {
+      openAddColumnModal(t.getAttribute('data-week'));
+      break;
+    }
+    case 'removeColumn': {
+      const wid = t.getAttribute('data-week'); const cid = t.getAttribute('data-col');
+      showConfirm('Xóa cột theo dõi này?', () => {
+        const week = st.weeks.find(w => w.id === wid);
+        week.columns = week.columns.filter(c => c.id !== cid);
+        Object.values(st.weekData[wid] || {}).forEach(rec => delete rec[cid]);
+        saveStage(classId, true); render();
+      });
+      break;
+    }
+    case 'exportWeekly': exportWeekly(classId); break;
+    case 'copyWeeklySheets': copyWeeklyForSheets(classId); break;
+    case 'addStandard': {
+      st.standards.push({id: uid('std'), text: ''});
+      saveStage(classId, true); render(); break;
+    }
+    case 'removeStandard': {
+      const sid = t.getAttribute('data-standard');
+      showConfirm('Xóa chuẩn này? Các unit đang gán chuẩn này sẽ bỏ gán.', () => {
+        st.standards = st.standards.filter(s => s.id !== sid);
+        st.units.forEach(u => { u.standardIds = u.standardIds.filter(id => id !== sid); });
+        saveStage(classId, true); render();
+      });
+      break;
+    }
+    case 'addUnit': {
+      st.units.push(newUnit(st.units.length + 1));
+      saveStage(classId, true); render(); break;
+    }
+    case 'removeUnit': {
+      const uidv = t.getAttribute('data-unit');
+      showConfirm('Xóa toàn bộ unit quiz này? Dữ liệu đã nhập sẽ mất.', () => {
+        st.units = st.units.filter(u => u.id !== uidv);
+        delete st.unitData[uidv]; delete st.unitComments[uidv];
+        saveStage(classId, true); render();
+      });
+      break;
+    }
+    case 'toggleStandard': {
+      const uidv = t.getAttribute('data-unit'); const sid = t.getAttribute('data-standard');
+      const unit = st.units.find(u => u.id === uidv);
+      if(unit.standardIds.includes(sid)) unit.standardIds = unit.standardIds.filter(id => id !== sid);
+      else unit.standardIds.push(sid);
+      saveStage(classId, true); render(); break;
+    }
+    case 'exportUnits': exportUnits(classId); break;
+    case 'copyUnitsSheets': copyUnitsForSheets(classId); break;
+  }
+});
+
+/* ============================= INPUT (live, no re-render) ============================= */
+app.addEventListener('input', e => {
+  const t = e.target;
+  const classId = ui.classId;
+  const st = data[classId];
+
+  if(t.matches('[data-student-field]')){
+    const id = t.getAttribute('data-id');
+    const field = t.getAttribute('data-student-field');
+    const s = st.students.find(s => s.id === id);
+    if(s) s[field] = t.value;
+    return;
+  }
+  if(t.matches('[data-week-colname]')){
+    const wid = t.getAttribute('data-week'); const cid = t.getAttribute('data-col');
+    const week = st.weeks.find(w => w.id === wid);
+    const col = week.columns.find(c => c.id === cid);
+    if(col) col.name = t.value;
+    return;
+  }
+  if(t.matches('[data-action-input="renameWeek"]')){
+    const wid = t.getAttribute('data-week');
+    const week = st.weeks.find(w => w.id === wid);
+    if(week) week.name = t.value;
+    return;
+  }
+  if(t.matches('[data-week-cell]')){
+    const wid = t.getAttribute('data-week'); const cid = t.getAttribute('data-col'); const sid = t.getAttribute('data-id');
+    if(!st.weekData[wid]) st.weekData[wid] = {};
+    if(!st.weekData[wid][sid]) st.weekData[wid][sid] = {};
+    st.weekData[wid][sid][cid] = (t.type === 'checkbox') ? (t.checked ? 'true' : 'false') : t.value;
+    return;
+  }
+  if(t.matches('[data-standard-text]')){
+    const sid = t.getAttribute('data-standard-text');
+    const s = st.standards.find(s => s.id === sid);
+    if(s) s.text = t.value;
+    return;
+  }
+  if(t.matches('[data-action-input="renameUnit"]')){
+    const uidv = t.getAttribute('data-unit');
+    const unit = st.units.find(u => u.id === uidv);
+    if(unit) unit.name = t.value;
+    return;
+  }
+  if(t.matches('[data-skill-cfg]')){
+    const uidv = t.getAttribute('data-unit'); const skill = t.getAttribute('data-skill'); const field = t.getAttribute('data-field');
+    const unit = st.units.find(u => u.id === uidv);
+    if(unit){
+      unit.skills[skill][field] = parseFloat(t.value) || 0;
+      if(field === 'max'){
+        st.students.forEach(s => {
+          const cell = document.getElementById(`avg-${uidv}-${s.id}`);
+          if(cell){ const a = computeUnitAverage(classId, uidv, s.id); cell.textContent = a ? a + '%' : '—'; }
+        });
+      }
+    }
+    return;
+  }
+  if(t.matches('[data-unit-score]')){
+    const uidv = t.getAttribute('data-unit'); const skill = t.getAttribute('data-skill'); const sid = t.getAttribute('data-id');
+    if(!st.unitData[uidv]) st.unitData[uidv] = {};
+    if(!st.unitData[uidv][sid]) st.unitData[uidv][sid] = {};
+    st.unitData[uidv][sid][skill] = t.value;
+    const cell = document.getElementById(`avg-${uidv}-${sid}`);
+    if(cell){ const a = computeUnitAverage(classId, uidv, sid); cell.textContent = a ? a + '%' : '—'; }
+    return;
+  }
+  if(t.matches('[data-week-comment]')){
+    const wid = t.getAttribute('data-week'); const sid = t.getAttribute('data-id');
+    if(!st.weekComments[wid]) st.weekComments[wid] = {};
+    st.weekComments[wid][sid] = t.value;
+    return;
+  }
+  if(t.matches('[data-unit-comment]')){
+    const uidv = t.getAttribute('data-unit'); const sid = t.getAttribute('data-id');
+    if(!st.unitComments[uidv]) st.unitComments[uidv] = {};
+    st.unitComments[uidv][sid] = t.value;
+    return;
+  }
+});
+
+app.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && e.target.id === 'portal-search-input'){
+    e.preventDefault();
+    doPortalSearch();
+  }
+});
+
+app.addEventListener('change', e => {
+  const t = e.target;
+  if(t.id === 'studentFileInput'){
+    const file = t.files && t.files[0];
+    if(file) handleStudentFileUpload(file);
+    t.value = '';
+    return;
+  }
+  if(t.matches('[data-student-field], [data-week-colname], [data-action-input], [data-week-cell], [data-standard-text], [data-skill-cfg], [data-unit-score], [data-week-comment], [data-unit-comment]')){
+    saveStage(ui.classId);
+  }
+});
+
+/* ============================= CUSTOM DIALOGS (replace native confirm/alert/prompt, ============================= */
+/* which can be silently blocked inside a sandboxed artifact iframe) */
+let pendingConfirmYes = null;
+function showConfirm(message, onYes, okLabel){
+  document.getElementById('confirm-msg').textContent = message;
+  document.getElementById('confirm-ok-btn').textContent = okLabel || 'Xóa';
+  pendingConfirmYes = onYes;
+  document.getElementById('confirm-overlay').style.display = 'flex';
+}
+function closeConfirmModal(){
+  pendingConfirmYes = null;
+  document.getElementById('confirm-overlay').style.display = 'none';
+}
+document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmModal);
+document.getElementById('confirm-overlay').addEventListener('click', e => { if(e.target.id === 'confirm-overlay') closeConfirmModal(); });
+document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+  const fn = pendingConfirmYes;
+  closeConfirmModal();
+  if(fn) fn();
+});
+
+let pendingImportData = null;
+function showImportChoice(importedStudents){
+  pendingImportData = importedStudents;
+  document.getElementById('import-msg').textContent = `Đã đọc được ${importedStudents.length} học sinh từ file. Chọn cách áp dụng vào danh sách hiện tại:`;
+  document.getElementById('import-overlay').style.display = 'flex';
+}
+function closeImportModal(){
+  pendingImportData = null;
+  document.getElementById('import-overlay').style.display = 'none';
+}
+document.getElementById('import-cancel-btn').addEventListener('click', closeImportModal);
+document.getElementById('import-overlay').addEventListener('click', e => { if(e.target.id === 'import-overlay') closeImportModal(); });
+document.getElementById('import-append-btn').addEventListener('click', () => {
+  const st = data[ui.classId];
+  st.students = st.students.concat(pendingImportData);
+  saveStage(ui.classId, true);
+  closeImportModal(); render();
+  showToast('Đã thêm học sinh vào danh sách.');
+});
+document.getElementById('import-replace-btn').addEventListener('click', () => {
+  const st = data[ui.classId];
+  st.students = pendingImportData;
+  saveStage(ui.classId, true);
+  closeImportModal(); render();
+  showToast('Đã thay thế danh sách học sinh.');
+});
+document.getElementById('copy-close-btn').addEventListener('click', () => {
+  document.getElementById('copy-overlay').style.display = 'none';
+});
+document.getElementById('copy-overlay').addEventListener('click', e => { if(e.target.id === 'copy-overlay') document.getElementById('copy-overlay').style.display = 'none'; });
+
+/* ============================= GOOGLE SHEET SYNC ============================= */
+function openSyncModal(){
+  document.getElementById('sync-url-input').value = sheetSyncUrl;
+  document.getElementById('sync-overlay').style.display = 'flex';
+  setTimeout(() => document.getElementById('sync-url-input').focus(), 0);
+}
+function closeSyncModal(){
+  document.getElementById('sync-overlay').style.display = 'none';
+}
+document.getElementById('sync-cancel-btn').addEventListener('click', closeSyncModal);
+document.getElementById('sync-overlay').addEventListener('click', e => { if(e.target.id === 'sync-overlay') closeSyncModal(); });
+document.getElementById('sync-run-btn').addEventListener('click', async () => {
+  const url = document.getElementById('sync-url-input').value.trim();
+  if(!url){ showToast('Vui lòng dán link Apps Script Web App (kết thúc bằng /exec).'); return; }
+  sheetSyncUrl = url;
+  saveSyncUrl(url);
+  closeSyncModal();
+  await initApp();
+});
+document.getElementById('sync-url-input').addEventListener('keydown', e => { if(e.key === 'Enter') document.getElementById('sync-run-btn').click(); });
+
+/* ============================= CLASS MANAGEMENT ============================= */
+function openAddClassModal(){
+  document.getElementById('addclass-name-input').value = '';
+  document.getElementById('addclass-overlay').style.display = 'flex';
+  setTimeout(() => document.getElementById('addclass-name-input').focus(), 0);
+}
+function closeAddClassModal(){ document.getElementById('addclass-overlay').style.display = 'none'; }
+function confirmAddClass(){
+  const name = document.getElementById('addclass-name-input').value.trim();
+  if(!name){ showToast('Vui lòng nhập tên lớp.'); return; }
+  const c = {id: uid('cls'), name};
+  classes.push(c);
+  data[c.id] = emptyStageData();
+  ui.classId = c.id;
+  saveStage(c.id);
+  closeAddClassModal();
+  render();
+}
+document.getElementById('addclass-cancel-btn').addEventListener('click', closeAddClassModal);
+document.getElementById('addclass-overlay').addEventListener('click', e => { if(e.target.id === 'addclass-overlay') closeAddClassModal(); });
+document.getElementById('addclass-confirm-btn').addEventListener('click', confirmAddClass);
+document.getElementById('addclass-name-input').addEventListener('keydown', e => { if(e.key === 'Enter') confirmAddClass(); });
+
+function renderManageClassesList(){
+  const wrap = document.getElementById('manageclasses-list');
+  wrap.innerHTML = classes.map(c => `
+    <div class="standard-row">
+      <input type="text" data-manage-class="${c.id}" value="${esc(c.name)}" style="flex:1;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:13px;">
+      <span class="x" data-manage-class-del="${c.id}" title="Xóa lớp khỏi danh sách">✕</span>
+    </div>
+  `).join('') || '<div class="footnote">Chưa có lớp nào.</div>';
+
+  wrap.querySelectorAll('[data-manage-class]').forEach(input => {
+    input.addEventListener('change', () => {
+      const id = input.getAttribute('data-manage-class');
+      const c = getClass(id);
+      if(c && input.value.trim()){ c.name = input.value.trim(); saveStage(id); }
+    });
+  });
+  wrap.querySelectorAll('[data-manage-class-del]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-manage-class-del');
+      const c = getClass(id);
+      if(!c) return;
+      showConfirm(`Xóa lớp "${c.name}" khỏi danh sách đang xem? (Dữ liệu trên Google Sheet không bị xóa.)`, () => {
+        classes = classes.filter(x => x.id !== id);
+        delete data[id];
+        if(ui.classId === id) ui.classId = classes[0] ? classes[0].id : null;
+        dirtyClasses.delete(id);
+        renderManageClassesList();
+        render();
+      });
+    });
+  });
+}
+function openManageClassesModal(){
+  renderManageClassesList();
+  document.getElementById('manageclasses-overlay').style.display = 'flex';
+}
+function closeManageClassesModal(){ document.getElementById('manageclasses-overlay').style.display = 'none'; render(); }
+document.getElementById('manageclasses-close-btn').addEventListener('click', closeManageClassesModal);
+document.getElementById('manageclasses-overlay').addEventListener('click', e => { if(e.target.id === 'manageclasses-overlay') closeManageClassesModal(); });
+
+let toastTimer;
+function showToast(msg){
+  let t = document.getElementById('app-toast');
+  if(!t){ t = document.createElement('div'); t.id = 'app-toast'; t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
+}
+
+/* ============================= ADD-COLUMN MODAL ============================= */
+let pendingAddColumnWeek = null;
+
+function openAddColumnModal(weekId){
+  pendingAddColumnWeek = weekId;
+  document.getElementById('modal-col-name').value = '';
+  document.getElementById('modal-col-options').value = '';
+  document.querySelector('input[name="modal-col-type"][value="text"]').checked = true;
+  document.getElementById('modal-options-wrap').style.display = 'none';
+  document.getElementById('modal-overlay').style.display = 'flex';
+  setTimeout(() => document.getElementById('modal-col-name').focus(), 0);
+}
+function closeAddColumnModal(){
+  pendingAddColumnWeek = null;
+  document.getElementById('modal-overlay').style.display = 'none';
+}
+function confirmAddColumn(){
+  const name = document.getElementById('modal-col-name').value.trim();
+  if(!name){ showToast('Vui lòng nhập tên cột.'); return; }
+  const type = document.querySelector('input[name="modal-col-type"]:checked').value;
+  let options = [];
+  if(type === 'select'){
+    options = document.getElementById('modal-col-options').value.split(',').map(s => s.trim()).filter(Boolean);
+    if(!options.length){ showToast('Vui lòng nhập ít nhất 1 lựa chọn, cách nhau bằng dấu phẩy.'); return; }
+  }
+  const st = data[ui.classId];
+  const week = st.weeks.find(w => w.id === pendingAddColumnWeek);
+  if(week){
+    week.columns.push({id: uid('col'), name, type, options});
+    saveStage(ui.classId, true);
+  }
+  closeAddColumnModal();
+  render();
+}
+
+document.querySelectorAll('input[name="modal-col-type"]').forEach(r => {
+  r.addEventListener('change', () => {
+    const type = document.querySelector('input[name="modal-col-type"]:checked').value;
+    document.getElementById('modal-options-wrap').style.display = type === 'select' ? 'block' : 'none';
+  });
+});
+document.getElementById('modal-cancel').addEventListener('click', closeAddColumnModal);
+document.getElementById('modal-overlay').addEventListener('click', e => { if(e.target.id === 'modal-overlay') closeAddColumnModal(); });
+document.getElementById('modal-confirm').addEventListener('click', confirmAddColumn);
+document.getElementById('modal-col-name').addEventListener('keydown', e => { if(e.key === 'Enter') confirmAddColumn(); });
+
+/* ============================= INIT ============================= */
+initApp();
+</script>
+</body>
+</html>
